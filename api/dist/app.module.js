@@ -5,13 +5,16 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
     return c > 3 && r && Object.defineProperty(target, key, r), r;
 };
 import { Module } from '@nestjs/common';
-import { AppController } from './app.controller.js';
-import { AppService } from './app.service.js';
+import { AppController } from './app.controller';
+import { AppService } from './app.service';
+import { GenresModule } from './genres/genres.module';
+import { BooksModule } from './books/books.module';
+import { AuthModule } from './auth/auth.module';
 let AppModule = class AppModule {
 };
 AppModule = __decorate([
     Module({
-        imports: [],
+        imports: [GenresModule, BooksModule, AuthModule],
         controllers: [AppController],
         providers: [AppService],
     })
