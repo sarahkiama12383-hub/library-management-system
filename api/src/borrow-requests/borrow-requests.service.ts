@@ -1,0 +1,94 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BorrowStatus } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { CreateBorrowRequestDto, UpdateBorrowRequestStatusDto } from './dto/create-borrow-request.dto';
+import { calculateFine } from './fine-calculator';
+
+const DEFAULT_DAILY_FINE_RATE = 1.5;
+
+@Injectable()
+export class BorrowRequestsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+    async create(userId: string, dto: CreateBorrowRequestDto) {
+        const targetBookIds =
+              dto.bookIds && dto.bookIds.length > 0
+                      ? dto.bookIds
+                              : dto.bookId
+                                        ? [dto.bookId]
+                                                  : [];
+
+                                                      if (targetBookIds.length === 0) {
+                                                            throw new BadRequestException('Provide bookId or a non-empty bookIds array.');
+                                                                }
+
+                                                                    const defaultDueDate =
+                                                                          dto.dueDate ? new Date(dto.dueDate) : new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+
+                                                                              const created = [];
+                                                                                  for (const bookId of targetBookIds) {
+                                                                                        const book = await this.prisma.book.findUnique({ where: { id: bookId } });
+                                                                                              if (!book) {
+                                                                                                      throw new NotFoundException(`Book not found: ${bookId}`);
+                                                                                                            }
+
+                                                                                                                  const request = await this.prisma.borrowRequest.create({
+                                                                                                                          data: {
+                                                                                                                                    userId,
+                                                                                                                                              bookId,
+                                                                                                                                                        status: BorrowStatus.PENDING,
+                                                                                                                                                                  dueDate: defaultDueDate,
+                                                                                                                                                                          },
+                                                                                                                                                                                  include: {
+                                                                                                                                                                                            book: true,
+                                                                                                                                                                                                      user: { select: { id: true, email: true, name: true, role: true } },
+                                                                                                                                                                                                              },
+                                                                                                                                                                                                                    });
+                                                                                                                                                                                                                          created.push(request);
+                                                                                                                                                                                                                              }
+
+                                                                                                                                                                                                                                  return created.length === 1 ? created[0] : created;
+                                                                                                                                                                                                                                    }
+
+                                                                                                                                                                                                                                      async findAll() {
+                                                                                                                                                                                                                                          return this.prisma.borrowRequest.findMany({
+                                                                                                                                                                                                                                                orderBy: { createdAt: 'desc' },
+                                                                                                                                                                                                                                                      include: {
+                                                                                                                                                                                                                                                              book: true,
+                                                                                                                                                                                                                                                                      user: { select: { id: true, email: true, name: true, role: true } },
+                                                                                                                                                                                                                                                                            },
+                                                                                                                                                                                                                                                                                });
+                                                                                                                                                                                                                                                                                  }
+
+                                                                                                                                                                                                                                                                                    async updateStatus(id: string, dto: UpdateBorrowRequestStatusDto) {
+                                                                                                                                                                                                                                                                                        const existing = await this.prisma.borrowRequest.findUnique({ where: { id } });
+                                                                                                                                                                                                                                                                                            if (!existing) {
+                                                                                                                                                                                                                                                                                                  throw new NotFoundException(`Borrow request ${id} not found`);
+                                                                                                                                                                                                                                                                                                      }
+
+                                                                                                                                                                                                                                                                                                          let returnedAt = existing.returnedAt;
+                                                                                                                                                                                                                                                                                                              let fineAmount = existing.fineAmount;
+
+                                                                                                                                                                                                                                                                                                                  if (dto.status === BorrowStatus.RETURNED) {
+                                                                                                                                                                                                                                                                                                                        returnedAt = dto.returnedAt ? new Date(dto.returnedAt) : new Date();
+                                                                                                                                                                                                                                                                                                                              const rate = dto.ratePerDay ?? DEFAULT_DAILY_FINE_RATE;
+                                                                                                                                                                                                                                                                                                                                    fineAmount = existing.dueDate
+                                                                                                                                                                                                                                                                                                                                            ? calculateFine(existing.dueDate, returnedAt, rate)
+                                                                                                                                                                                                                                                                                                                                                    : 0;
+                                                                                                                                                                                                                                                                                                                                                        }
+
+                                                                                                                                                                                                                                                                                                                                                            return this.prisma.borrowRequest.update({
+                                                                                                                                                                                                                                                                                                                                                                  where: { id },
+                                                                                                                                                                                                                                                                                                                                                                        data: {
+                                                                                                                                                                                                                                                                                                                                                                                status: dto.status,
+                                                                                                                                                                                                                                                                                                                                                                                        returnedAt,
+                                                                                                                                                                                                                                                                                                                                                                                                fineAmount,
+                                                                                                                                                                                                                                                                                                                                                                                                      },
+                                                                                                                                                                                                                                                                                                                                                                                                            include: {
+                                                                                                                                                                                                                                                                                                                                                                                                                    book: true,
+                                                                                                                                                                                                                                                                                                                                                                                                                            user: { select: { id: true, email: true, name: true, role: true } },
+                                                                                                                                                                                                                                                                                                                                                                                                                                  },
+                                                                                                                                                                                                                                                                                                                                                                                                                                      });
+                                                                                                                                                                                                                                                                                                                                                                                                                                        }
+                                                                                                                                                                                                                                                                                                                                                                                                                                        }
+                                                                                                                                                                                                                                                                                                                                                                                                                                        
