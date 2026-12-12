@@ -28,7 +28,7 @@ export default function HomePage() {
 
                                                                                                 return (
                                                                                                     <main>
-                                                                                                          <h1>Library Catalog</h1>
+                                                                                                          <h1>Resource Catalog</h1>
 
                                                                                                                 <div>
                                                                                                                         <SearchBar value={search} onSearch={setSearch} />

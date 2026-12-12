@@ -51,7 +51,7 @@ export default function ReadingListPage() {
 
                                                                                                                                                                                                 return (
                                                                                                                                                                                                     <main className="mx-auto max-w-3xl px-4 py-8">
-                                                                                                                                                                                                          <h1 className="text-2xl font-bold text-gray-900">My Reading List</h1>
+                                                                                                                                                                                                          <h1 className="text-2xl font-bold text-gray-900">My Saved Resources</h1>
 
                                                                                                                                                                                                                 {message && <p className="mt-4 text-sm text-emerald-700">{message}</p>}
                                                                                                                                                                                                                       {error && (
